@@ -1,0 +1,38 @@
+services:
+  # 服务 1：MySQL 8.0 数据库
+  db:
+    image: mysql:8.0.45                   # 1. 填你本地已拉取的 MySQL 镜像名和标签
+    container_name: user-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root123456
+      MYSQL_DATABASE: user_system   # 首次启动时自动创建该数据库
+    volumes:
+      - mysql_data:/var/lib/mysql   # 持久化数据卷
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-proot123456"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  # 服务 2：你的 FastAPI 后端
+  api:
+    build: .                        # 直接使用当前目录的 Dockerfile 构建
+    container_name: user-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      STORAGE_TYPE: mysql             # 2. 填切换为 MySQL 的存储类型值
+      MYSQL_HOST: db               # 3. 填数据库服务名（注意不是 127.0.0.1）
+      MYSQL_PORT: 3306
+      MYSQL_USER: root
+      MYSQL_PASSWORD: root123456           # 4. 填与上面一致的 root 密码
+      MYSQL_DATABASE: user_system
+    depends_on:
+      db:
+        condition: service_healthy  # 等 MySQL 健康检查通过后再启动 API
+
+volumes:
+  mysql_data:
