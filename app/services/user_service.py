@@ -1,15 +1,19 @@
 import logging
 
-from models import User, UserNotFoundError, ValidationError
+from sqlalchemy import select
+from sqlalchemy.orm import Session ,selectinload
+
+from app.models import UserModel
+from app.exceptions import  UserNotFoundError, ValidationError
 
 logger = logging.getLogger(__name__)
 
 
-class UserManager:
-    def __init__(self, storage):
-        self.storage = storage
+class UserService:
+    def __init__(self, db: Session):
+        self.db = db
 
-    def add_user(self, name: str, age: int | None = None, email: str | None = None, phone: str | None = None) -> User:
+    def add_user(self, name: str, age: int | None = None, email: str | None = None, phone: str | None = None) -> UserModel:
         name = self._validate_name(name)
         if age is not None:
             age = self._validate_age(age)
@@ -18,29 +22,36 @@ class UserManager:
         if phone is not None:
             phone = self._validate_phone(phone)
 
-        user = self.storage.add(name, age, email, phone)
+        # user = self.storage.add(name, age, email, phone)
+        user = UserModel(name=name, age=age, email=email, phone=phone)
+        self.db.add(user)
+        self.db.commit()
+        self.db.refresh(user)
         logger.info('%s 新增成功', name)
         return user
 
-    def get_user(self, user_id: int) -> User:
+    def get_user(self, user_id: int):
         user_id = self._validate_id(user_id)
-        user = self.storage.get_by_id(user_id)
+        # user = self.storage.get_by_id(user_id)
+        stmt = select(UserModel).where(UserModel.id == user_id).options(selectinload(UserModel.tasks))
+        user=self.db.scalar(stmt)
         if user is None:
             logger.warning('%s 用户未找到,获取失败', user_id)
             raise UserNotFoundError(user_id)
         return user
 
-    def list_users(self) -> list[User]:
-        return self.storage.list_all()
+    def list_users(self):
+        # return self.storage.list_all()
+        stmt = select(UserModel).order_by(UserModel.id)
+        return self.db.scalars(stmt).all()
 
-    def delete_user(self, user_id: int) -> None:
+    def delete_user(self, user_id: int):
         user_id = self._validate_id(user_id)
-        deleted = self.storage.delete(user_id)
-        if not deleted:
-            logger.warning('没找到')
-            raise UserNotFoundError(user_id)
-        else:
-            logger.info('%s删除成功', user_id)
+        # deleted = self.storage.delete(user_id)
+        user = self.get_user(user_id)
+        self.db.delete(user)
+        self.db.commit()
+        logger.info('%s删除成功', user_id)
 
     def update_user(
             self,
@@ -49,9 +60,8 @@ class UserManager:
             age: int | None = None,
             email: str | None = None,
             phone: str | None = None,
-    ) -> User:
-        user_id = self._validate_id(user_id)
-        target_user = self.get_user(user_id)
+    ):
+        target_user = self.get_user(self._validate_id(user_id))
         if name is not None:
             name = self._validate_name(name)
         else:
@@ -73,7 +83,8 @@ class UserManager:
         target_user.age = age
         target_user.email = email
         target_user.phone = phone
-        self.storage.update(target_user)
+        self.db.commit()
+        self.db.refresh(target_user)
         logger.info('%s 修改成功', user_id)
         return target_user
 

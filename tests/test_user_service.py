@@ -1,30 +1,16 @@
 import pytest
 
-import config
-from models import ValidationError, UserNotFoundError, StorageError
-from storage import SQLiteStorage, MySQLStorage
-from user_manager import UserManager
+from sqlalchemy.exc import IntegrityError
+
+from app.exceptions import ValidationError, UserNotFoundError
+
+from app.services.user_service import UserService
 
 
-@pytest.fixture(params=['sqlite', 'mysql'])
-def manager(request, tmp_path):
-    if request.param == 'sqlite':
-        storage = SQLiteStorage(tmp_path / 'test.db')
-        return UserManager(storage)
+@pytest.fixture
+def manager(db_session):
+    return UserService(db_session)
 
-    elif request.param == 'mysql':
-        test_config = {**config.MYSQL_CONFIG, "database": config.MYSQL_TEST_DATABASE}
-        storage = MySQLStorage(**test_config)
-        conn = storage._get_connection()
-        try:
-            with conn.cursor() as cursor:
-                cursor.execute("""
-                TRUNCATE TABLE users;
-                """)
-            conn.commit()
-        finally:
-            conn.close()
-        return UserManager(storage)
 
 def test_add_and_list_users(manager) -> None:
     # 1. Arrange（准备）：在 pytest 提供的临时目录里拼一个测试文件路径，实例化管理器
@@ -77,13 +63,6 @@ def test_get_and_delete_user_not_found(manager) -> None:
         manager.delete_user(9999)
 
 
-def test_load_corrupted_db_raises_storage_error(tmp_path) -> None:
-    file_path = tmp_path / "users.db"
-    file_path.write_text("not a valid sqlite file")
-    with pytest.raises(StorageError):
-        SQLiteStorage(file_path)
-
-
 def test_update_user_success(manager) -> None:
     manager.add_user(name="张三", age=20, email="zs@example.com", phone="13800000001")
 
@@ -105,7 +84,6 @@ def test_update_user_success(manager) -> None:
 
 def test_update_user_errors(manager) -> None:
     manager.add_user(name="张三", age=20, email="zs@example.com", phone="13800000001")
-
 
     with pytest.raises(UserNotFoundError):
         manager.update_user(user_id=9999)
@@ -132,7 +110,7 @@ def test_delete_user_success(manager) -> None:
 
 def test_add_duplicate_email_raise_storage_error(manager) -> None:
     manager.add_user(name="张三", age=20, email="zs@example.com", phone="13800000001")
-    with pytest.raises(StorageError):
+    with pytest.raises(IntegrityError):
         manager.add_user(name='李四', email="zs@example.com")
 
 
@@ -141,9 +119,3 @@ def test_data_persists_across_instances(manager) -> None:
 
     loaded = manager.get_user(1)
     assert created == loaded
-
-
-def test_mysql_invalid_password_raises_storage_error():
-    bad_config = {**config.MYSQL_CONFIG,"password": "<PASSWORD>"}
-    with pytest.raises(StorageError):
-        MySQLStorage(**bad_config)

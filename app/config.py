@@ -21,3 +21,9 @@ USERS_FILE = BASE_DIR / _data_dir / "users.db"
 USERS_FILE.parent.mkdir(parents=True, exist_ok=True)
 
 MYSQL_TEST_DATABASE = os.getenv("MYSQL_TEST_DATABASE", "user_system_test")
+
+def get_database_url():
+    if STORAGE_TYPE == "sqlite":
+        return f"sqlite:///{USERS_FILE}"
+    elif STORAGE_TYPE == "mysql":
+        return f"mysql+pymysql://{MYSQL_CONFIG['user']}:{MYSQL_CONFIG['password']}@{MYSQL_CONFIG['host']}:{MYSQL_CONFIG['port']}/{MYSQL_CONFIG['database']}?charset=utf8mb4"

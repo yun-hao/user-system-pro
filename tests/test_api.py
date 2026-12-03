@@ -1,19 +1,3 @@
-import pytest
-from fastapi.testclient import TestClient
-
-import api
-from storage import SQLiteStorage
-from user_manager import UserManager
-
-
-@pytest.fixture
-def client(tmp_path, monkeypatch):
-    test_storage = SQLiteStorage(tmp_path / "test_api.db")
-    test_manager = UserManager(test_storage)
-    monkeypatch.setattr(api, "manager", test_manager)
-    return TestClient(api.app)
-
-
 
 def test_create_and_get_user(client):
     resp = client.post("/users", json={"name":"张三", "age": 20})
