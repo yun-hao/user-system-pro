@@ -13,4 +13,4 @@ COPY . .
 
 # 5. 声明端口并写明启动命令（CMD 必须使用双引号 JSON 数组格式）
 EXPOSE 8000
-CMD ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
