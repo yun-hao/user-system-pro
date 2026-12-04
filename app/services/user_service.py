@@ -19,10 +19,10 @@ class UserService:
         if age is not None:
             age = self._validate_age(age)
         if email is not None:
+            email = self._validate_email(email)
             exists = self.db.scalar(select(UserModel).where(UserModel.email == email))
             if exists:
-                raise ValidationError("Email already exists")
-            email = self._validate_email(email)
+                raise ValidationError("该邮箱已被注册")
         if phone is not None:
             phone = self._validate_phone(phone)
 
@@ -34,8 +34,8 @@ class UserService:
             self.db.refresh(user)
         except IntegrityError:
             self.db.rollback()
-            logger.warning(f"{email} already exists")
-            raise ValidationError('email already exists')
+            logger.warning("%s 邮箱已存在", email)
+            raise ValidationError("该邮箱已被注册")
         logger.info('%s 新增成功', name)
         return user
 
@@ -80,10 +80,10 @@ class UserService:
         else:
             age = target_user.age
         if email is not None:
-            exists = self.db.scalar(select(UserModel).where(UserModel.email == email,UserModel.id !=user_id))
+            email = self._validate_email(email)
+            exists = self.db.scalar(select(UserModel).where(UserModel.email == email, UserModel.id != user_id))
             if exists:
                 raise ValidationError("该邮箱已被注册")
-            email = self._validate_email(email)
         else:
             email = target_user.email
         if phone is not None:
@@ -99,8 +99,8 @@ class UserService:
             self.db.refresh(target_user)
         except IntegrityError:
             self.db.rollback()
-            logger.warning(f"{email} already exists")
-            raise ValidationError('email already exists')
+            logger.warning("%s 邮箱已存在", email)
+            raise ValidationError("该邮箱已被注册")
         logger.info('%s 修改成功', user_id)
         return target_user
 

@@ -7,9 +7,10 @@ venv/
 # 测试缓存
 .pytest_cache/
 
-# IDE 配置 (PyCharm / VSCode)
+# IDE 与本地 Agent 技能配置
 .idea/
 .vscode/
+.agents/
 
 # 本项目运行期产生的日志与本地测试数据
 *.log
