@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>User System Pro — 用户与待办工作台</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶栏：56px 单行紧凑导航 -->
+    <header class="app-header">
+      <div class="flex items-center gap-2 min-w-0">
+        <button
+          type="button"
+          id="btn-mobile-users"
+          class="btn btn-ghost btn-icon md:hidden"
+          aria-label="打开用户列表"
+          aria-expanded="false"
+          aria-controls="user-panel"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+
+        <div class="flex items-center gap-2.5 min-w-0">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0F5C6E" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="3" />
+            <path d="M9 4v16" />
+            <path d="M13 9h4M13 13h4" />
+          </svg>
+          <span class="brand-wordmark truncate">User System Pro</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          id="btn-toggle-ai"
+          class="btn btn-secondary"
+          aria-expanded="false"
+          aria-controls="ai-sidebar"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v3M12 18v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M3 12h3M18 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          <span>AI 助手</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 三栏响应式工作区 -->
+    <div id="workspace-grid" class="workspace-grid" data-ai-open="false">
+      <!-- 移动端/平板抽屉遮罩 -->
+      <div id="drawer-backdrop" class="drawer-backdrop" data-visible="false" aria-hidden="true"></div>
+
+      <!-- 左栏：用户管理列表 -->
+      <aside id="user-panel" class="pane-users" aria-label="用户列表" data-mobile-open="false">
+        <div class="flex items-center justify-between gap-2 px-5 pt-5 pb-3">
+          <div class="flex items-baseline gap-2 min-w-0">
+            <h1 class="type-heading m-0">用户</h1>
+            <span id="user-count" class="type-sm text-[#71717A] tabular-nums">0</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <button type="button" id="btn-new-user" class="btn btn-primary">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              <span>新建用户</span>
+            </button>
+            <button
+              type="button"
+              id="btn-close-mobile-users"
+              class="btn btn-ghost btn-icon md:hidden"
+              aria-label="关闭用户列表"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <nav id="user-list-container" class="flex-1 overflow-y-auto px-3 pb-5" aria-label="成员导航">
+          <!-- 动态渲染用户骨架屏 / 用户列表 / 空态 -->
+        </nav>
+      </aside>
+
+      <!-- 中栏：待办看板主工作区 -->
+      <main id="task-board" class="pane-tasks" aria-label="待办事项工作区">
+        <div id="task-board-inner" class="w-full max-w-[840px] mx-auto px-5 py-6 md:px-8 md:py-7">
+          <!-- 动态渲染选中用户资料、快速录入、状态筛选与待办列表 -->
+        </div>
+      </main>
+
+      <!-- 右栏：可折叠 AI 助手侧边栏 -->
+      <aside id="ai-sidebar" class="pane-ai" aria-label="AI 助手侧边栏">
+        <div class="flex items-center justify-between gap-2 px-5 pt-4 pb-3 border-b border-[#E2E8F0]">
+          <div class="min-w-0">
+            <h2 class="type-heading m-0">AI 助手</h2>
+            <p id="ai-mode-label" class="type-sm text-[#71717A] m-0 mt-0.5 truncate">
+              本地演示模式（已预留 Agent 接口）
+            </p>
+          </div>
+          <button
+            type="button"
+            id="btn-close-ai"
+            class="btn btn-ghost btn-icon"
+            aria-label="收起 AI 助手"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div id="ai-context-bar" class="px-5 py-2.5 border-b border-[#E2E8F0] type-sm text-[#52525B] tabular-nums">
+          尚未绑定成员上下文
+        </div>
+
+        <div id="ai-messages" class="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-3" aria-live="polite">
+          <!-- 动态渲染对话消息与快捷指令 -->
+        </div>
+
+        <div class="p-4 border-t border-[#E2E8F0] bg-[#FFFFFF]">
+          <div id="ai-quick-prompts" class="flex flex-wrap gap-2 mb-3">
+            <!-- 动态渲染快捷指令按钮 -->
+          </div>
+          <form id="ai-chat-form" class="flex flex-col gap-2" novalidate>
+            <label for="ai-input" class="visually-hidden">向 AI 助手发送指令</label>
+            <textarea
+              id="ai-input"
+              rows="2"
+              class="field-textarea resize-none"
+              placeholder="输入指令，Enter 发送，Shift+Enter 换行..."
+            ></textarea>
+            <div class="flex items-center justify-between gap-2">
+              <span class="type-sm text-[#71717A]">支持流式回复与看板刷新联动</span>
+              <div class="flex items-center gap-2">
+                <button type="button" id="btn-ai-stop" class="btn btn-secondary" hidden>
+                  停止生成
+                </button>
+                <button type="submit" id="btn-ai-send" class="btn btn-primary">
+                  发送
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       原生 <dialog> 弹窗 1：新建 / 编辑用户
+       MANDATORY: 不加 role="dialog" 或 aria-modal，原生 modal 已内置语义
+       ===================================================================== -->
+  <dialog id="user-dialog" class="app-dialog" aria-labelledby="user-dialog-title" closedby="any">
+    <form id="user-form" method="dialog" novalidate>
+      <div class="flex items-center justify-between px-6 pt-5 pb-4 border-b border-[#E2E8F0]">
+        <h1 id="user-dialog-title" class="type-heading m-0">新建用户</h1>
+        <button type="button" class="btn btn-ghost btn-icon" data-dialog-close aria-label="关闭弹窗">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="px-6 py-5 flex flex-col gap-4">
+        <p class="type-sm text-[#71717A] m-0">
+          标有 <span aria-hidden="true" class="text-[#C22E2E]">*</span> 的为必填项；编辑时留空的可选字段将保留原值。
+        </p>
+
+        <div id="user-form-error" class="form-banner-error" role="alert" hidden>
+          <svg width="16" height="16" class="shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 8v5M12 16.5h.01" />
+          </svg>
+          <span id="user-form-error-text"></span>
+        </div>
+
+        <div>
+          <label for="user-name-input" class="block type-sm font-medium text-[#18181B] mb-1.5">
+            姓名 <span aria-hidden="true" class="text-[#C22E2E]">*</span>
+          </label>
+          <input
+            type="text"
+            id="user-name-input"
+            name="name"
+            class="field-input"
+            required
+            maxlength="50"
+            autocomplete="name"
+            placeholder="例如：林知行"
+            data-error="user-name-error"
+            autofocus
+          />
+          <div id="user-name-error" class="field-error-msg">
+            <svg width="14" height="14" class="shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5h.01" /></svg>
+            <span data-error-text>请输入姓名</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="user-age-input" class="block type-sm font-medium text-[#18181B] mb-1.5">年龄</label>
+            <input
+              type="number"
+              id="user-age-input"
+              name="age"
+              class="field-input tabular-nums"
+              min="0"
+              step="1"
+              placeholder="非负整数，选填"
+              data-error="user-age-error"
+            />
+            <div id="user-age-error" class="field-error-msg">
+              <svg width="14" height="14" class="shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5h.01" /></svg>
+              <span data-error-text>年龄需为大于等于 0 的整数</span>
+            </div>
+          </div>
+
+          <div>
+            <label for="user-phone-input" class="block type-sm font-medium text-[#18181B] mb-1.5">手机号</label>
+            <input
+              type="tel"
+              id="user-phone-input"
+              name="phone"
+              class="field-input tabular-nums"
+              inputmode="numeric"
+              maxlength="11"
+              placeholder="11 位数字，选填"
+              data-error="user-phone-error"
+            />
+            <div id="user-phone-error" class="field-error-msg">
+              <svg width="14" height="14" class="shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5h.01" /></svg>
+              <span data-error-text>手机号须为 11 位数字</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label for="user-email-input" class="block type-sm font-medium text-[#18181B] mb-1.5">邮箱</label>
+          <input
+            type="email"
+            id="user-email-input"
+            name="email"
+            class="field-input"
+            maxlength="255"
+            autocomplete="email"
+            placeholder="name@example.com，选填"
+            data-error="user-email-error"
+          />
+          <div id="user-email-error" class="field-error-msg">
+            <svg width="14" height="14" class="shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5h.01" /></svg>
+            <span data-error-text>请输入包含 @ 的有效邮箱</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 px-6 py-4 border-t border-[#E2E8F0] bg-[#F5F7F9]">
+        <button type="button" class="btn btn-secondary" data-dialog-close>取消</button>
+        <button type="submit" id="user-form-submit" class="btn btn-primary">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- =====================================================================
+       原生 <dialog> 弹窗 2：编辑待办
+       ===================================================================== -->
+  <dialog id="task-dialog" class="app-dialog" aria-labelledby="task-dialog-title" closedby="any">
+    <form id="task-form" method="dialog" novalidate>
+      <div class="flex items-center justify-between px-6 pt-5 pb-4 border-b border-[#E2E8F0]">
+        <h1 id="task-dialog-title" class="type-heading m-0">编辑待办</h1>
+        <button type="button" class="btn btn-ghost btn-icon" data-dialog-close aria-label="关闭弹窗">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="px-6 py-5 flex flex-col gap-4">
+        <div id="task-form-error" class="form-banner-error" role="alert" hidden>
+          <svg width="16" height="16" class="shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 8v5M12 16.5h.01" />
+          </svg>
+          <span id="task-form-error-text"></span>
+        </div>
+
+        <div>
+          <label for="task-title-input" class="block type-sm font-medium text-[#18181B] mb-1.5">
+            待办标题 <span aria-hidden="true" class="text-[#C22E2E]">*</span>
+          </label>
+          <input
+            type="text"
+            id="task-title-input"
+            name="title"
+            class="field-input"
+            required
+            maxlength="100"
+            placeholder="请输入待办内容（1-100 字符）"
+            data-error="task-title-error"
+            autofocus
+          />
+          <div id="task-title-error" class="field-error-msg">
+            <svg width="14" height="14" class="shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5h.01" /></svg>
+            <span data-error-text>待办标题不能为空</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="task-status-select" class="block type-sm font-medium text-[#18181B] mb-1.5">状态</label>
+            <select id="task-status-select" name="status" class="field-select">
+              <option value="todo">待办</option>
+              <option value="done">已完成</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="task-priority-select" class="block type-sm font-medium text-[#18181B] mb-1.5">优先级</label>
+            <select id="task-priority-select" name="priority" class="field-select">
+              <option value="high">高优先级</option>
+              <option value="medium">中优先级</option>
+              <option value="low">低优先级</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 px-6 py-4 border-t border-[#E2E8F0] bg-[#F5F7F9]">
+        <button type="button" class="btn btn-secondary" data-dialog-close>取消</button>
+        <button type="submit" id="task-form-submit" class="btn btn-primary">保存修改</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- =====================================================================
+       原生 <dialog> 弹窗 3：用户级联删除二次确认
+       安全原则：autofocus 置于安全操作“取消”上
+       ===================================================================== -->
+  <dialog id="confirm-delete-dialog" class="app-dialog" aria-labelledby="confirm-delete-title" aria-describedby="confirm-delete-desc">
+    <form method="dialog">
+      <div class="px-6 pt-5 pb-4">
+        <div class="flex items-start gap-3">
+          <div class="w-9 h-9 rounded-full bg-[#FDF2F2] text-[#C22E2E] flex items-center justify-center shrink-0 mt-0.5">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 9v4M12 17h.01" />
+              <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+            </svg>
+          </div>
+          <div>
+            <h1 id="confirm-delete-title" class="type-heading m-0">确认删除用户？</h1>
+            <p id="confirm-delete-desc" class="type-body text-[#52525B] mt-2 mb-0">
+              删除该用户将同时永久级联删除其名下全部待办事项，此操作不可撤销。
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 px-6 py-4 border-t border-[#E2E8F0] bg-[#F5F7F9]">
+        <button type="submit" value="cancel" class="btn btn-secondary" autofocus>取消</button>
+        <button type="submit" value="confirm" class="btn btn-danger">确认删除</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 全局 Toast 通知区域（popover="manual" 堆叠管理）与无障碍播报区 -->
+  <div id="toast-region" class="toast-region" role="region" aria-label="系统通知"></div>
+  <div id="sr-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
