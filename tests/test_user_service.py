@@ -110,7 +110,7 @@ def test_delete_user_success(manager) -> None:
 
 def test_add_duplicate_email_raise_storage_error(manager) -> None:
     manager.add_user(name="张三", age=20, email="zs@example.com", phone="13800000001")
-    with pytest.raises(IntegrityError):
+    with pytest.raises(ValidationError):
         manager.add_user(name='李四', email="zs@example.com")
 
 
@@ -119,3 +119,16 @@ def test_data_persists_across_instances(manager) -> None:
 
     loaded = manager.get_user(1)
     assert created == loaded
+
+def test_update_user_duplicate_email_raises_validation_error(manager):
+    u1 = manager.add_user(name="张三", email="u1@example.com")
+    u2 = manager.add_user(name="李四", email="u2@example.com")
+
+    # 1. 把 u2 的邮箱改成 u1 已占用的，应该拦截
+    with pytest.raises(ValidationError):
+        manager.update_user(u2.id, email="u1@example.com")
+
+    # 2. u1 原样保留自己的邮箱只改名字，应该正常通过（验证 User.id != user_id）
+    updated = manager.update_user(u1.id, name="张三改名", email="u1@example.com")
+    assert updated.name == "张三改名"
+    assert updated.email == "u1@example.com"

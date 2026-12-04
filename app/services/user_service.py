@@ -1,6 +1,7 @@
 import logging
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session ,selectinload
 
 from app.models import UserModel
@@ -18,15 +19,23 @@ class UserService:
         if age is not None:
             age = self._validate_age(age)
         if email is not None:
+            exists = self.db.scalar(select(UserModel).where(UserModel.email == email))
+            if exists:
+                raise ValidationError("Email already exists")
             email = self._validate_email(email)
         if phone is not None:
             phone = self._validate_phone(phone)
 
         # user = self.storage.add(name, age, email, phone)
         user = UserModel(name=name, age=age, email=email, phone=phone)
-        self.db.add(user)
-        self.db.commit()
-        self.db.refresh(user)
+        try:
+            self.db.add(user)
+            self.db.commit()
+            self.db.refresh(user)
+        except IntegrityError:
+            self.db.rollback()
+            logger.warning(f"{email} already exists")
+            raise ValidationError('email already exists')
         logger.info('%s 新增成功', name)
         return user
 
@@ -71,6 +80,9 @@ class UserService:
         else:
             age = target_user.age
         if email is not None:
+            exists = self.db.scalar(select(UserModel).where(UserModel.email == email,UserModel.id !=user_id))
+            if exists:
+                raise ValidationError("该邮箱已被注册")
             email = self._validate_email(email)
         else:
             email = target_user.email
@@ -78,13 +90,17 @@ class UserService:
             phone = self._validate_phone(phone)
         else:
             phone = target_user.phone
-
-        target_user.name = name
-        target_user.age = age
-        target_user.email = email
-        target_user.phone = phone
-        self.db.commit()
-        self.db.refresh(target_user)
+        try:
+            target_user.name = name
+            target_user.age = age
+            target_user.email = email
+            target_user.phone = phone
+            self.db.commit()
+            self.db.refresh(target_user)
+        except IntegrityError:
+            self.db.rollback()
+            logger.warning(f"{email} already exists")
+            raise ValidationError('email already exists')
         logger.info('%s 修改成功', user_id)
         return target_user
 

@@ -54,3 +54,21 @@ def test_delete_user(client):
 
     resp = client.get(f"/users/{user_id}")
     assert resp.status_code == 404
+
+
+def test_duplicate_email_returns_400(client):
+    res1 = client.post("/users", json={"name": "张三", "email": "dup@example.com"})
+    assert res1.status_code == 201
+
+    res2 = client.post("/users", json={"name": "李四", "email": "dup@example.com"})
+    assert res2.status_code == 400
+    assert "Email already exists" in res2.json()["detail"]
+
+
+    res3 = client.post("/users", json={"name": "王五", "email": "u3@example.com"})
+    u3_id = res3.json()["id"]
+
+    res4 = client.patch(f"/users/{u3_id}", json={"email": "dup@example.com"})
+    assert res4.status_code == 400
+    assert "Email already exists" in res2.json()["detail"]
+
