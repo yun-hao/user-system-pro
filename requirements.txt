@@ -7,3 +7,5 @@ uvicorn
 httpx2
 sqlalchemy
 alembic
+openai
+google-genai

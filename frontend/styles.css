@@ -759,6 +759,23 @@ dialog::backdrop {
 /* ==========================================================================
  * AI Sidebar Message Bubbles
  * ========================================================================== */
+#ai-status {
+  overflow-wrap: anywhere;
+}
+
+#ai-status[data-state="warning"] {
+  color: var(--color-warning);
+  font-weight: 600;
+}
+
+#ai-status[data-state="error"] {
+  color: var(--color-danger);
+}
+
+#btn-ai-stop[hidden] {
+  display: none;
+}
+
 .ai-msg-user {
   align-self: flex-end;
   max-width: 88%;

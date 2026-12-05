@@ -18,3 +18,10 @@ class ValidationError(Exception):
     """校验异常"""
     def __init__(self, message):
         super().__init__(message)
+
+
+class MissingAgentApiKeyError(Exception):
+    """当前模型提供商缺少 API Key。"""
+
+class UnsupportedAgentProviderError(Exception):
+    """当前配置的模型提供商不受支持"""

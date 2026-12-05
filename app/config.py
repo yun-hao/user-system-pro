@@ -27,3 +27,10 @@ def get_database_url():
         return f"sqlite:///{USERS_FILE}"
     elif STORAGE_TYPE == "mysql":
         return f"mysql+pymysql://{MYSQL_CONFIG['user']}:{MYSQL_CONFIG['password']}@{MYSQL_CONFIG['host']}:{MYSQL_CONFIG['port']}/{MYSQL_CONFIG['database']}?charset=utf8mb4"
+
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "deepseek").lower()
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")
+DEEPSEEK_BASE_URL = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
+DEEPSEEK_MODEL = os.getenv("DEEPSEEK_MODEL", "deepseek-flash")

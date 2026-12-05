@@ -9,12 +9,6 @@ export const API_BASE_URL =
       localStorage.getItem("usp_api_base_url"))) ||
   "http://127.0.0.1:8000";
 
-export const AGENT_MODE =
-  (typeof window !== "undefined" &&
-    (window.__APP_CONFIG__?.agentMode ||
-      localStorage.getItem("usp_agent_mode"))) ||
-  "mock";
-
 const FIELD_LABELS = {
   name: "姓名",
   age: "年龄",
@@ -64,7 +58,15 @@ function formatValidationIssue(issue) {
   };
 }
 
-function normalizeErrorResponse(status, body) {
+function normalizeErrorResponse(status, body, path) {
+  if (path.startsWith("/agent/") && status >= 500) {
+    const detail = typeof body?.detail === "string" ? body.detail.trim() : "";
+    const fallback = status === 503
+      ? "助手服务暂不可用，请检查模型配置"
+      : "助手服务请求失败，请稍后重试";
+    return new ApiError(status, detail || fallback, {}, body);
+  }
+
   if (status === 400) {
     const detail =
       typeof body?.detail === "string" && body.detail.trim()
@@ -144,7 +146,7 @@ async function request(path, options = {}) {
     }
     throw new ApiError(
       0,
-      "无法连接后端服务，请确认 FastAPI 已在 8000 端口启动",
+      "无法连接后端服务，请检查网络和 FastAPI 服务后重试",
       {},
       err,
       true
@@ -173,8 +175,10 @@ async function request(path, options = {}) {
     }
   }
 
+  signal?.throwIfAborted();
   if (!response.ok) {
-    throw normalizeErrorResponse(response.status, parsedBody);
+    const errorBody = path.startsWith("/agent/") && contentType.includes("text/html") ? null : parsedBody;
+    throw normalizeErrorResponse(response.status, errorBody, path);
   }
 
   return parsedBody;
@@ -289,225 +293,16 @@ export const taskApi = {
   },
 };
 
-/* =========================================================================
- * AI Agent 扩展契约与本地 Mock 实现
- * ========================================================================= */
-
-function sleep(ms, signal) {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(new DOMException("Aborted", "AbortError"));
-      return;
-    }
-    const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort);
-      resolve();
-    }, ms);
-    function onAbort() {
-      clearTimeout(timer);
-      reject(new DOMException("Aborted", "AbortError"));
-    }
-    signal?.addEventListener("abort", onAbort, { once: true });
-  });
-}
-
-async function buildMockReplyAndActions(prompt, context) {
-  const userName = context?.userName || "当前成员";
-  const userId = context?.userId;
-  const trimmed = String(prompt || "").trim();
-
-  if (!userId) {
-    return {
-      reply:
-        "当前尚未绑定目标成员。请先在左侧选择或新建一名用户，我就能基于该成员的待办上下文协助整理或演示操作。",
-      actions: [{ type: "none" }],
-      mode: "mock",
-    };
-  }
-
-  // 支持本地演示级真实数据联动：验证 Agent 修改数据后自动触发 refreshCurrentUserTasks()
-  const wantsDemoCreate =
-    /创建.*(示例|演示|测试)?待办|添加.*待办|新建.*待办|拆解/.test(trimmed);
-
-  if (wantsDemoCreate) {
-    const demoTitle = trimmed.includes("拆解")
-      ? "梳理核心接口联调清单与回归验证"
-      : "跟进本周高优先级交付项";
-    const created = await taskApi.create(userId, {
-      title: demoTitle,
-      priority: "high",
-    });
-    return {
-      reply: [
-        `[本地演示模式] 已通过 POST /users/${userId}/tasks 为「${userName}」新增高优先级待办：`,
-        `「${created.title}」（ID #${created.id}）。`,
-        "正在同步刷新中央待办看板，请留意列表更新。",
-      ].join("\n"),
-      actions: [
-        {
-          type: "tasks_mutated",
-          summary: `已新增待办「${created.title}」`,
-        },
-      ],
-      mode: "mock",
-    };
-  }
-
-  if (/总结|汇总|概况|统计/.test(trimmed)) {
-    const allTasks = await taskApi.listByUser(userId);
-    const total = allTasks.length;
-    const doneCount = allTasks.filter((t) => t.status === "done").length;
-    const todoTasks = allTasks.filter((t) => t.status === "todo");
-    const highTodo = todoTasks.filter((t) => t.priority === "high");
-
-    if (total === 0) {
-      return {
-        reply: `[本地演示模式] 成员「${userName}」目前还没有任何待办事项。你可以让我“创建示例待办”，或直接在中间看板顶部录入。`,
-        actions: [{ type: "none" }],
-        mode: "mock",
-      };
-    }
-
-    const lines = [
-      `[本地演示模式] 「${userName}」当前共有 ${total} 条待办（待完成 ${todoTasks.length} 条，已完成 ${doneCount} 条）。`,
-    ];
-    if (highTodo.length > 0) {
-      lines.push(
-        `建议优先处理的高优先级待办：${highTodo.map((t) => `「${t.title}」`).join("、")}。`
-      );
-    } else if (todoTasks.length > 0) {
-      lines.push(
-        `下一项未完成任务：「${todoTasks[0].title}」（优先级：${todoTasks[0].priority}）。`
-      );
-    } else {
-      lines.push("当前所有待办均已完成。");
-    }
-
-    return {
-      reply: lines.join("\n"),
-      actions: [{ type: "none" }],
-      mode: "mock",
-    };
-  }
-
-  return {
-    reply: [
-      `[本地演示模式] 已收到针对「${userName}」的指令：「${trimmed}」。`,
-      "当前后端尚未接入真实大模型接口，前端已预留 agentApi.sendMessage 与 agentApi.streamMessage（SSE）标准契约。",
-      "你可以尝试发送“总结当前用户待办”或“帮我创建示例待办”来体验数据读取与看板联动刷新。",
-    ].join("\n"),
-    actions: [{ type: "none" }],
-    mode: "mock",
-  };
-}
-
 export const agentApi = {
-  async sendMessage(prompt, context, { signal } = {}) {
-    if (AGENT_MODE === "mock") {
-      await sleep(220, signal);
-      return buildMockReplyAndActions(prompt, context);
-    }
+  getStatus() {
+    return request("/agent/status");
+  },
 
+  sendMessage(prompt, context, { signal } = {}) {
     return request("/agent/chat", {
       method: "POST",
       body: { prompt, context },
       signal,
     });
-  },
-
-  async streamMessage(prompt, context, callbacks = {}, { signal } = {}) {
-    const { onChunk, onAction, onDone, onError } = callbacks;
-
-    if (AGENT_MODE === "mock") {
-      try {
-        const result = await buildMockReplyAndActions(prompt, context);
-        const chars = Array.from(result.reply);
-        const chunkSize = 3;
-
-        for (let i = 0; i < chars.length; i += chunkSize) {
-          await sleep(32, signal);
-          const delta = chars.slice(i, i + chunkSize).join("");
-          onChunk?.(delta);
-        }
-
-        for (const action of result.actions) {
-          if (action.type !== "none") {
-            onAction?.(action);
-          }
-        }
-        onDone?.(result);
-      } catch (err) {
-        if (err?.name === "AbortError") {
-          throw err;
-        }
-        onError?.(err);
-      }
-      return;
-    }
-
-    // 预留真实 SSE 流式接口（POST /agent/chat/stream）
-    try {
-      const response = await fetch(`${API_BASE_URL}/agent/chat/stream`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "text/event-stream",
-        },
-        body: JSON.stringify({ prompt, context }),
-        signal,
-      });
-
-      if (!response.ok || !response.body) {
-        throw normalizeErrorResponse(response.status, null);
-      }
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder("utf-8");
-      let buffer = "";
-      let fullReply = "";
-      const actions = [];
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-
-        const events = buffer.split("\n\n");
-        buffer = events.pop() || "";
-
-        for (const rawEvent of events) {
-          const dataLines = rawEvent
-            .split("\n")
-            .filter((line) => line.startsWith("data:"))
-            .map((line) => line.slice(5).trim());
-          if (dataLines.length === 0) continue;
-
-          const dataStr = dataLines.join("\n");
-          if (dataStr === "[DONE]") continue;
-
-          try {
-            const payload = JSON.parse(dataStr);
-            if (payload.delta) {
-              fullReply += payload.delta;
-              onChunk?.(payload.delta);
-            }
-            if (payload.action) {
-              actions.push(payload.action);
-              onAction?.(payload.action);
-            }
-          } catch {
-            fullReply += dataStr;
-            onChunk?.(dataStr);
-          }
-        }
-      }
-
-      onDone?.({ reply: fullReply, actions, mode: "live" });
-    } catch (err) {
-      if (err?.name === "AbortError") {
-        throw err;
-      }
-      onError?.(err);
-    }
   },
 };

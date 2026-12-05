@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 
 from app import config
 from app.exceptions import ValidationError, UserNotFoundError, TaskNotFoundError
-from app.routers import users, tasks
+from app.routers import users, tasks, agent
 
 app = FastAPI(title="User System Pro", version="3.0.0")
 
@@ -26,6 +26,8 @@ app.add_middleware(
 
 app.include_router(users.router)
 app.include_router(tasks.router)
+
+app.include_router(agent.router)
 
 logger = logging.getLogger(__name__)
 

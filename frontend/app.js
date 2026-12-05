@@ -346,12 +346,8 @@ function bootstrap() {
 
   const aiSidebar = initAiSidebar({
     getContext: () => {
-      const s = store.getState();
-      return {
-        userId: s.selectedUserId,
-        userName: s.selectedUser?.name,
-        currentFilter: s.taskFilter,
-      };
+      const { selectedUser } = store.getState();
+      return selectedUser ? { userId: selectedUser.id, userName: selectedUser.name } : null;
     },
     onTasksMutated: async (action) => {
       await refreshCurrentUserTasks();

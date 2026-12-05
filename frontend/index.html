@@ -109,8 +109,8 @@
         <div class="flex items-center justify-between gap-2 px-5 pt-4 pb-3 border-b border-[#E2E8F0]">
           <div class="min-w-0">
             <h2 class="type-heading m-0">AI 助手</h2>
-            <p id="ai-mode-label" class="type-sm text-[#71717A] m-0 mt-0.5 truncate">
-              本地演示模式（已预留 Agent 接口）
+            <p id="ai-status" class="type-sm text-[#71717A] m-0 mt-0.5" role="status">
+              正在读取模型配置…
             </p>
           </div>
           <button
@@ -145,16 +145,13 @@
               class="field-textarea resize-none"
               placeholder="输入指令，Enter 发送，Shift+Enter 换行..."
             ></textarea>
-            <div class="flex items-center justify-between gap-2">
-              <span class="type-sm text-[#71717A]">支持流式回复与看板刷新联动</span>
-              <div class="flex items-center gap-2">
-                <button type="button" id="btn-ai-stop" class="btn btn-secondary" hidden>
-                  停止生成
-                </button>
-                <button type="submit" id="btn-ai-send" class="btn btn-primary">
-                  发送
-                </button>
-              </div>
+            <div class="flex justify-end gap-2">
+              <button type="button" id="btn-ai-stop" class="btn btn-secondary" hidden>
+                取消等待
+              </button>
+              <button type="submit" id="btn-ai-send" class="btn btn-primary">
+                发送
+              </button>
             </div>
           </form>
         </div>
