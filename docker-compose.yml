@@ -24,6 +24,12 @@ services:
     ports:
       - "8000:8000"
     environment:
+      LLM_PROVIDER: ${LLM_PROVIDER:-deepseek}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       STORAGE_TYPE: mysql             # 2. 填切换为 MySQL 的存储类型值
       MYSQL_HOST: db               # 3. 填数据库服务名（注意不是 127.0.0.1）
       MYSQL_PORT: 3306

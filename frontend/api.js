@@ -141,6 +141,7 @@ async function request(path, options = {}) {
   try {
     response = await fetch(`${API_BASE_URL}${path}`, fetchOptions);
   } catch (err) {
+    signal?.throwIfAborted();
     if (err?.name === "AbortError") {
       throw err;
     }
@@ -151,6 +152,11 @@ async function request(path, options = {}) {
       err,
       true
     );
+  }
+
+  if (response.ok && options.readResponse) {
+    signal?.throwIfAborted();
+    return options.readResponse(response);
   }
 
   if (response.status === 204) {
@@ -293,16 +299,73 @@ export const taskApi = {
   },
 };
 
+function parseAgentEvent(frame) {
+  let event = "";
+  const data = [];
+  for (const line of frame.split(/\r?\n/)) {
+    if (line.startsWith("event:")) event = line.slice(6).trim();
+    if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
+  }
+  if (!data.length || !["progress", "delta", "done", "error"].includes(event)) return null;
+  try {
+    return { event, payload: JSON.parse(data.join("\n")) };
+  } catch {
+    throw new ApiError(0, "助手事件格式有误，请重试");
+  }
+}
+
+async function readAgentStream(response, { signal, onProgress, onDelta }) {
+  const contentType = response.headers.get("content-type") || "";
+  if (!response.body || contentType.split(";")[0].trim().toLowerCase() !== "text/event-stream") {
+    throw new ApiError(response.status, "助手未返回事件流，请检查后端服务");
+  }
+
+  let pending = "";
+  try {
+    for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
+      // 网络分块可能含有半条或多条事件，只有空行表示一条事件完整到达。
+      pending += chunk;
+      const frames = pending.split(/\r?\n\r?\n/);
+      pending = frames.pop();
+      for (const frame of frames) {
+        signal?.throwIfAborted();
+        const parsed = parseAgentEvent(frame);
+        if (!parsed) continue;
+        const { event, payload } = parsed;
+        if (event === "progress" && typeof payload?.message === "string") onProgress?.(payload.message);
+        if (event === "delta" && typeof payload?.text === "string" && payload.text.length > 0) {
+          onDelta?.(payload.text);
+        }
+        if (event === "done") return payload;
+        if (event === "error") {
+          const message = typeof payload?.message === "string" && payload.message.trim();
+          throw new ApiError(payload?.status || 0, message || "助手处理请求失败，请重试");
+        }
+      }
+    }
+  } catch (err) {
+    signal?.throwIfAborted();
+    if (err instanceof TypeError) {
+      throw new ApiError(0, "助手连接中断，请检查网络后重试", {}, err, true);
+    }
+    throw err;
+  }
+  signal?.throwIfAborted();
+  throw new ApiError(0, "助手连接提前结束，尚未收到最终结果，请重试");
+}
+
 export const agentApi = {
   getStatus() {
     return request("/agent/status");
   },
 
-  sendMessage(prompt, context, { signal } = {}) {
-    return request("/agent/chat", {
+  sendMessage(payload, { signal, onProgress, onDelta } = {}) {
+    return request("/agent/chat/stream", {
       method: "POST",
-      body: { prompt, context },
+      body: payload,
       signal,
+      headers: { Accept: "text/event-stream" },
+      readResponse: (response) => readAgentStream(response, { signal, onProgress, onDelta }),
     });
   },
 };

@@ -29,6 +29,9 @@ export function initAiSidebar({
   const textarea = document.getElementById("ai-input");
   const sendBtn = document.getElementById("btn-ai-send");
   const stopBtn = document.getElementById("btn-ai-stop");
+  const configuredTimeout = window.__APP_CONFIG__?.agentTimeoutMs;
+  const timeoutMs = Number.isFinite(configuredTimeout) && configuredTimeout > 0
+    ? configuredTimeout : 120_000;
 
   let activeController = null;
 
@@ -78,69 +81,90 @@ export function initAiSidebar({
     messagesEl.append(welcome);
   }
 
-  function appendMessage(role, text, { isError = false, onRetry = null } = {}) {
+  function appendMessage(role, text) {
     const bubble = document.createElement("div");
-    bubble.className =
-      role === "user"
-        ? "ai-msg-user"
-        : isError
-          ? "ai-msg-assistant ai-msg-error"
-          : "ai-msg-assistant";
+    bubble.className = role === "user" ? "ai-msg-user" : "ai-msg-assistant";
     bubble.textContent = text;
-
-    if (isError && onRetry) {
-      const retryWrap = document.createElement("div");
-      retryWrap.className = "mt-2";
-      const retryBtn = document.createElement("button");
-      retryBtn.type = "button";
-      retryBtn.className = "btn btn-secondary";
-      retryBtn.textContent = "重试";
-      retryBtn.addEventListener("click", onRetry);
-      retryWrap.append(retryBtn);
-      bubble.append(retryWrap);
-    }
-
     messagesEl.append(bubble);
     messagesEl.scrollTop = messagesEl.scrollHeight;
     return bubble;
   }
 
-  async function submitPrompt(rawPrompt) {
+  function showError(bubble, message, onRetry) {
+    bubble.classList.add("ai-msg-error");
+    bubble.textContent = message;
+    const retryWrap = document.createElement("div");
+    retryWrap.className = "mt-2";
+    const retryBtn = document.createElement("button");
+    retryBtn.type = "button";
+    retryBtn.className = "btn btn-secondary";
+    retryBtn.textContent = "重试";
+    retryBtn.addEventListener("click", onRetry);
+    retryWrap.append(retryBtn);
+    bubble.append(retryWrap);
+  }
+
+  function submitPrompt(rawPrompt) {
     const prompt = String(rawPrompt || "").trim();
     if (!prompt || activeController) return;
 
-    const context = getContext();
-    activeController = new AbortController();
-    setPending(true);
+    const payload = { prompt, context: getContext(), request_id: crypto.randomUUID() };
     textarea.value = "";
     appendMessage("user", prompt);
+    return sendRequest(payload, appendMessage("assistant", ""));
+  }
 
-    const assistantBubble = appendMessage("assistant", "正在等待模型回复…");
+  async function sendRequest(payload, assistantBubble) {
+    if (activeController) return;
+    const controller = new AbortController();
+    activeController = controller;
+    const timer = setTimeout(() => {
+      controller.abort(new DOMException("等待超时，暂未收到最终结果，可查看工作台后重试", "TimeoutError"));
+    }, timeoutMs);
+    assistantBubble.classList.remove("ai-msg-error");
+    assistantBubble.textContent = "正在等待模型回复…";
+    setPending(true);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
 
+    let replyText;
     try {
-      const result = await agentApi.sendMessage(prompt, context, { signal: activeController.signal });
+      const result = await agentApi.sendMessage(payload, {
+        signal: controller.signal,
+        onProgress(message) {
+          if (!replyText) assistantBubble.textContent = message;
+        },
+        onDelta(text) {
+          if (!replyText) {
+            replyText = document.createTextNode("");
+            assistantBubble.replaceChildren(replyText);
+          }
+          replyText.appendData(text);
+          messagesEl.scrollTop = messagesEl.scrollHeight;
+        },
+      });
+      controller.signal.throwIfAborted();
       if (typeof result?.reply !== "string" || !result.reply.trim()) {
         throw new Error("助手返回了空回复，请重试");
       }
       assistantBubble.textContent = result.reply;
-      messagesEl.scrollTop = messagesEl.scrollHeight;
       for (const action of result.actions || []) {
         if (action.type === "tasks_mutated") onTasksMutated?.(action);
         if (action.type === "users_mutated") onUsersMutated?.(action);
       }
     } catch (err) {
-      if (err?.name === "AbortError") {
+      const cause = controller.signal.aborted ? controller.signal.reason : err;
+      if (cause?.name === "AbortError") {
         assistantBubble.textContent = "已取消等待。";
       } else {
-        assistantBubble.remove();
-        appendMessage("assistant", err?.message || "助手调用异常", {
-          isError: true,
-          onRetry: () => submitPrompt(prompt),
+        showError(assistantBubble, cause?.message || "助手调用异常", () => {
+          sendRequest(payload, assistantBubble);
         });
       }
     } finally {
+      clearTimeout(timer);
       activeController = null;
       setPending(false);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
       if (store.getState().aiOpen && document.activeElement === document.body) textarea.focus();
     }
   }
