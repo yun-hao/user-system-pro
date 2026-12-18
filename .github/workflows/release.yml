@@ -64,3 +64,46 @@ jobs:
           tags: |
             ghcr.io/yun-hao/user-system-pro:${{ github.ref_name }}
             ghcr.io/yun-hao/user-system-pro:latest
+
+  deploy:
+    name: Deploy to Linux
+    runs-on: self-hosted
+    needs: build-and-push
+    env:
+      IMAGE_TAG: ${{ github.ref_name }}
+      DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull release image and start MySQL
+        run: |
+          docker compose -f docker-compose.prod.yml pull api
+          docker compose -f docker-compose.prod.yml up -d db
+
+      - name: Run database migrations
+        run: docker compose -f docker-compose.prod.yml run --rm api python -m alembic upgrade head
+
+      - name: Restart API container
+        run: docker compose -f docker-compose.prod.yml up -d api
+
+      - name: Smoke health check
+        run: |
+          for i in $(seq 1 15); do
+            if curl -sf --noproxy '*' http://127.0.0.1:8000/agent/status; then
+              echo ""
+              echo "Deploy verified!"
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose -f docker-compose.prod.yml logs --tail=50 api
+          exit 1
