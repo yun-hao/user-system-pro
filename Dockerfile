@@ -5,8 +5,9 @@ FROM python:3.12-slim
 WORKDIR /app
 
 # 3. 先单独拷贝依赖清单并换清华源安装（利用层缓存）
+ARG PIP_INDEX_URL=https://pypi.org/simple
 COPY requirements.txt .
-RUN pip install --no-cache-dir -i https://pypi.tuna.tsinghua.edu.cn/simple -r requirements.txt
+RUN pip install --no-cache-dir -i ${PIP_INDEX_URL} -r requirements.txt
 
 # 4. 再拷贝项目全部代码（点号代表当前目录）
 COPY . .
